@@ -59,6 +59,10 @@ export type AgentEvent =
       /** Working directory the session was started in. Used to match pending
        *  external sessions against known workspace folders. */
       cwd?: string;
+      /** Optional human-readable label for the agent character (e.g. a named
+       *  role like "근거분석가"). Providers whose agents carry a stable identity
+       *  can set this; it becomes the character's display label. */
+      agentName?: string;
     }
   | { kind: 'sessionEnd'; reason?: string };
 

@@ -89,6 +89,7 @@ function normalizeHookEvent(
           kind: 'sessionStart',
           source: typeof raw.source === 'string' ? raw.source : undefined,
           cwd: typeof raw.cwd === 'string' ? raw.cwd : undefined,
+          agentName: typeof raw.agent_name === 'string' ? raw.agent_name : undefined,
         },
       };
 

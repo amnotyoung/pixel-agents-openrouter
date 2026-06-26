@@ -812,6 +812,7 @@ export function adoptExternalSessionFromHook(
 
   persistAgents: () => void,
   onAgentCreated?: (agent: AgentState) => void,
+  agentName?: string,
 ): void {
   if (transcriptPath) {
     // File-based provider (Claude, Codex): adopt with JSONL file watching
@@ -850,6 +851,7 @@ export function adoptExternalSessionFromHook(
     if (adoptedAgent) {
       adoptedAgent.sessionId = sessionId;
       adoptedAgent.hookDelivered = true;
+      if (agentName) adoptedAgent.agentName = agentName;
       onAgentCreated?.(adoptedAgent);
     }
   } else {
@@ -880,6 +882,7 @@ export function adoptExternalSessionFromHook(
       linesProcessed: 0,
       seenUnknownRecordTypes: new Set(),
       folderName,
+      agentName,
       inputTokens: 0,
       outputTokens: 0,
     };
