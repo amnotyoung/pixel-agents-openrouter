@@ -35,6 +35,14 @@ Internally, the architecture is fully agent-agnostic and platform-agnostic: a ty
 
 ![Pixel Agents screenshot](webview-ui/public/Screenshot.jpg)
 
+## Demo
+
+OpenRouter 모델로 도는 멀티에이전트(근거분석·내용작성·응대 → 종합)가 Pixel Agents 오피스에서 동시에 움직이는 모습:
+
+![Pixel Agents + OpenRouter demo](demo.gif)
+
+연동 방법은 [examples/openrouter-python/](examples/openrouter-python/)를 참고하세요.
+
 ## Features
 
 - **One agent, one character** — every Claude Code terminal gets its own animated character
