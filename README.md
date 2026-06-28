@@ -1,3 +1,28 @@
+> ## 🔱 이 저장소는 포크입니다 — OpenRouter 연동 추가판
+>
+> 원본 [`pixel-agents-hq/pixel-agents`](https://github.com/pixel-agents-hq/pixel-agents)는
+> **Claude Code CLI 전용**입니다. 이 포크는 거기에 **OpenRouter 모델로 도는 에이전트**를
+> 붙여 오피스에 시각화합니다. (행안부 AI 전문인재 6차수 과제)
+>
+> **이 포크에서 새로 추가/수정한 것** (원본 README는 아래에 그대로 보존):
+>
+> | 영역                       | 파일                                                                                                                                                        | 비고                                                 |
+> | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+> | OpenRouter provider (신규) | [`server/src/providers/hook/openrouter/openrouter.ts`](server/src/providers/hook/openrouter/openrouter.ts)                                                  | hook 이벤트 정규화                                   |
+> | provider 배선              | [`server/src/providers/index.ts`](server/src/providers/index.ts), [`cli.ts`](server/src/cli.ts), [`hookEventHandler.ts`](server/src/hookEventHandler.ts) 외 | `PIXEL_AGENTS_PROVIDER` 선택 + `agentName` 한글 라벨 |
+> | 테스트 (신규)              | [`server/__tests__/openrouter.test.ts`](server/__tests__/openrouter.test.ts)                                                                                | provider 단위 테스트                                 |
+> | 파이썬 예제 (신규)         | [`examples/openrouter-python/`](examples/openrouter-python/)                                                                                                | 민원 멀티에이전트 + `pixel_emit.py` 계측 헬퍼        |
+> | 데모                       | [`demo.gif`](demo.gif), 아래 [Demo](#demo) 섹션                                                                                                             |                                                      |
+>
+> 동작 방식: Pixel Agents는 순수 관찰자라 모델을 직접 돌리지 않습니다. OpenRouter
+> (`https://openrouter.ai/api/v1`)로 도는 멀티에이전트가 자기 활동을 hook으로 POST하면
+> `openrouter` provider가 정규화해 캐릭터로 시각화합니다. 전체 안내는
+> [examples/openrouter-python/README.md](examples/openrouter-python/README.md) 참고.
+>
+> _— 아래부터는 원본 Pixel Agents README 원문입니다. —_
+
+---
+
 <h1 align="center">
     <a href="https://github.com/pixel-agents-hq/pixel-agents/discussions">
         <img src="webview-ui/public/banner.png" alt="Pixel Agents">
