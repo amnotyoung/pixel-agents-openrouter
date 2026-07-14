@@ -1,3 +1,152 @@
+# 민원 답변 품질보증 멀티에이전트 하네스
+
+> 행정안전부 AI 전문인재 8차수 과제 — 기존 6차수 민원 초안 멀티에이전트를
+> **입력 → 처리 → 검증 → 출력** 업무 하네스로 고도화한 프로젝트
+
+## 하네스 주제
+
+민원 제목과 본문을 입력하면 역할이 다른 세 에이전트가 병렬로 분석하고, 종합
+에이전트가 답변 초안을 작성한다. 초안은 결정론적 품질 게이트를 통과해야 하며,
+실패하면 지적사항을 받은 교정 에이전트가 자동으로 다시 작성한다. 모든 실행은
+재현 가능한 실행 단위(`run`)와 감사 로그로 남는다.
+
+이전 버전의 핵심이 멀티에이전트 활동을 화면에 보여주는 것이었다면, 이번 버전의
+핵심은 **업무 입력 계약, 단계 분리, 결과 검증, 실패 복구, 실행 추적**이다. 새 하네스는
+Pixel Agents를 실행하지 않아도 독립적으로 동작한다.
+
+## 구성 목적
+
+- 역할별 병렬 처리로 근거·질문·응대 관점을 빠짐없이 수집한다.
+- LLM이 만든 답변을 곧바로 확정하지 않고 규칙 기반 품질 게이트로 검사한다.
+- 짧은 답변, 불확실성 은폐, 근거에 없는 법령 조문, 민감정보 형태 등을 탐지한다.
+- 실패 이유를 교정 에이전트에 되돌려 최대 N회 자동 재작성한다.
+- 모델, 토큰 수, 재시도, 검증점수, 처리시간을 실행 감사 로그로 남긴다.
+- 검증 실패가 계속된 결과는 `needs_review`로 분리해 사람의 최종 확인 대상으로 만든다.
+
+## 전체 구조
+
+```text
+JSON / CSV / XLSX
+        │
+        ▼
+① 입력 검증 ── 실패 ───────────────────────────────> rejected
+        │ 통과
+        ▼
+② 병렬 처리 ┌─ 근거분석가: 근거·미확인 사항 분리
+             ├─ 질문분석가: 질문·요청사항 분해
+             └─ 응대전문가: 어조·절차·맺음말 설계
+        │ join
+        ▼
+③ 종합 에이전트 ───────────────────────────────────> 답변 초안
+        │
+        ▼
+④ 품질 게이트 ── 실패 ─> ⑤ 교정 에이전트 ─> 재검증(최대 N회)
+        │ 통과                              │ 계속 실패
+        ▼                                   ▼
+⑥ 결과·감사 로그 출력                    needs_review
+```
+
+구현은 이 저장소의 [`harness/`](harness/) 모듈에 분리되어 있다. 별도 저장소나
+Pixel Agents 프로세스 없이 루트 저장소에서 그대로 실행할 수 있다.
+
+| 영역           | 파일                                                       | 역할                               |
+| -------------- | ---------------------------------------------------------- | ---------------------------------- |
+| 입력/출력      | [`io.py`](harness/complaint_harness/io.py)                 | JSON·CSV·XLSX 입력, JSON·XLSX 결과 |
+| 모델 연결      | [`llm.py`](harness/complaint_harness/llm.py)               | OpenRouter와 API 없는 mock 어댑터  |
+| 프롬프트       | [`prompts.py`](harness/complaint_harness/prompts.py)       | 역할별 책임과 단계 간 출력 계약    |
+| 오케스트레이션 | [`pipeline.py`](harness/complaint_harness/pipeline.py)     | 병렬 실행, 재시도, 종합, 교정 루프 |
+| 검증           | [`validation.py`](harness/complaint_harness/validation.py) | 입력 계약과 결정론적 품질 게이트   |
+| 추적           | [`audit.py`](harness/complaint_harness/audit.py)           | 단계·상태·모델·토큰·처리시간 JSONL |
+
+## 3분 실행
+
+API 키 없이 전체 흐름을 재현하는 예시다. mock 백엔드는 첫 초안을 의도적으로 짧게
+만들어 **검증 실패 → 자동 재작성 → 검증 통과**가 실행 기록에 남도록 한다.
+
+```bash
+cd harness
+python3 -m venv .venv
+source .venv/bin/activate              # Windows: .venv\Scripts\activate
+pip install -e .
+
+python -m complaint_harness.cli \
+  --input sample/complaints.json \
+  --backend mock \
+  --limit 1 \
+  --output 민원_답변_결과.xlsx
+```
+
+실행 예시:
+
+```text
+실행 완료: 20260714T144841-407428Z
+결과: passed=1
+감사 로그: .../harness/runs/20260714T144841-407428Z
+Excel 출력: .../harness/민원_답변_결과.xlsx
+```
+
+실제 OpenRouter 모델을 사용할 때:
+
+```bash
+export OPENROUTER_API_KEY="sk-or-..."
+export OPENROUTER_MODEL="openrouter/auto"   # 원하는 모델 ID로 고정 가능
+
+python -m complaint_harness.cli \
+  --input sample/complaints.json \
+  --backend openrouter \
+  --output 민원_답변_결과.xlsx
+```
+
+입력 열 이름은 `complaint_id/title/body` 또는
+`민원신청번호/제목/본문`을 사용할 수 있다. 실행 옵션과 상세 출력 형식은
+[`harness/README.md`](harness/README.md)에 정리했다.
+
+## 검증 기준과 출력
+
+품질 게이트는 최소 길이, 인사말, 처리 절차, 맺음말, 미확인 사항 공개,
+근거분석에 없는 법령 조문 추가 여부, 주민등록번호·휴대전화 번호 형태를 검사한다.
+점수 80점 이상이면서 치명 오류가 없어야 `passed`가 된다.
+
+```text
+runs/<run-id>/
+├── manifest.json   # 실행 설정, 시작·종료 시각, 상태별 건수
+├── events.jsonl    # 단계별 상태, 에이전트, 모델, 토큰, 시간(민원 원문 제외)
+└── results.json    # 분석 결과, 최종 초안, 품질점수, 재작성 횟수
+```
+
+Excel 결과에는 상태, 품질점수, 검증통과 여부, 재작성 횟수, 검증의견과 각
+에이전트 결과가 함께 저장된다. `results.json`과 Excel에는 민원 내용에서 파생된
+텍스트가 포함될 수 있으므로 실제 업무에서는 접근권한과 보존기간을 별도로 적용해야 한다.
+
+## 테스트
+
+```bash
+cd harness
+python -m unittest discover -s tests -v
+```
+
+테스트는 입력 거부, 근거 없는 조문 탐지, 정상 초안 통과, 검증 실패 후 자동 재작성,
+감사 산출물 생성을 확인한다. GitHub Actions에서도 같은 테스트를 실행한다.
+
+## 안전 범위
+
+이 프로젝트는 **답변 초안 작성 보조 도구**다. 현재 품질 게이트는 답변과 근거분석
+결과의 일관성을 검사하지만 국가법령정보센터 등 외부 원문으로 법령의 실제 유효성을
+확정하지는 않는다. 실제 발송 전에는 담당 공무원이 사실관계, 최신 법령, 소관 부서,
+개인정보를 최종 검토해야 한다.
+
+샘플 데이터는 비식별 예시만 사용한다. 실제 민원에는 개인정보가 포함될 수 있으므로
+외부 모델로 전송하기 전에 기관의 개인정보 처리기준과 사용 모델·제공자의 데이터
+정책을 확인해야 한다.
+
+## 기존 Pixel Agents 구현
+
+아래 내용은 6차수 과제에서 구현한 OpenRouter 에이전트 활동 시각화와 원본
+Pixel Agents README다. 새 `harness/`의 실행 필수요소는 아니지만, 선택적 관찰 UI와
+포크의 변경 이력을 보존하기 위해 남겨 두었다.
+
+---
+
 > ## 🔱 이 저장소는 포크입니다 — OpenRouter 연동 추가판
 >
 > 원본 [`pixel-agents-hq/pixel-agents`](https://github.com/pixel-agents-hq/pixel-agents)는

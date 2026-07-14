@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "complaint-quality-harness"
+version = "1.0.0"
+description = "검증과 자동 재작성 루프를 갖춘 공공 민원 답변 멀티에이전트 하네스"
+requires-python = ">=3.10"
+dependencies = [
+  "openai>=1.0",
+  "openpyxl>=3.1",
+]
+
+[project.scripts]
+complaint-harness = "complaint_harness.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["complaint_harness*"]
