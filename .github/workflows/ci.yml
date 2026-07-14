@@ -24,6 +24,24 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  harness:
+    name: Complaint Harness
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Test harness
+        working-directory: harness
+        run: python -m unittest discover -s tests -v
+
   ci:
     name: CI
     runs-on: ubuntu-latest
